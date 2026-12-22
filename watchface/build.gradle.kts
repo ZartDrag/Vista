@@ -1,6 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// Release signing is read from a keystore properties file kept outside the repository,
+// so no secrets are committed. When the file is absent, the release build stays unsigned.
+val releaseKeystorePropsFile = file(
+    providers.gradleProperty("vistaKeystoreProperties").getOrElse("/workspace/vista-keys/keystore.properties")
+)
+val releaseKeystoreProps = Properties().apply {
+    if (releaseKeystorePropsFile.exists()) {
+        releaseKeystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseKeystore = releaseKeystorePropsFile.exists()
 
 android {
     enableKotlin = false
@@ -16,6 +30,17 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystoreProps.getProperty("storeFile"))
+                storePassword = releaseKeystoreProps.getProperty("storePassword")
+                keyAlias = releaseKeystoreProps.getProperty("keyAlias")
+                keyPassword = releaseKeystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = true
@@ -24,7 +49,9 @@ android {
             isMinifyEnabled = true
             // Keep every raw/drawable resource. WFF packages are resource-only.
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

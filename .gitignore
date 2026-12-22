@@ -4,3 +4,7 @@ local.properties
 *.iml
 .idea/
 __pycache__/
+keystore.properties
+*.jks
+*.keystore
+*.apk

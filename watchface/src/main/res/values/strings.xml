@@ -5,6 +5,9 @@
          official Complications sample. -->
     <string name="slot_12_label">12 o\'clock</string>
     <string name="slot_6_label">6 o\'clock</string>
+    <string name="time_format_label">Time format</string>
+    <string name="time_format_12h">12-hour (AM/PM)</string>
+    <string name="time_format_24h">24-hour</string>
     <string name="comet_tail_label">Comet tail</string>
     <string name="comet_tail_cyan">Cyan</string>
     <string name="comet_tail_white">White</string>

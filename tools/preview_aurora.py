@@ -5,6 +5,10 @@ Evaluates the aurora Condition and every Arc Transform in watchface.xml for a
 given battery percent (same expressions the runtime evaluates), then draws
 aurora -> comet -> mountains -> sun -> time/date in document order.
 Usage: python3 tools/preview_aurora.py PERCENT OUT.png [--complications]
+                                       [--time HH:MM] [--24h]
+The time block follows watchface.xml: 12-hour (default) draws h:mm plus the
+AM/PM label, --24h draws hh:mm with no label. --time sets the clock (24-hour
+HH:MM input, default 14:30).
 """
 
 import math
@@ -126,10 +130,52 @@ def draw_aurora(canvas, pct):
     return name
 
 
+def draw_time_and_date(face, hhmm, h24):
+    """Time (+ AM/PM) boxes are read from the same Condition the runtime uses."""
+    hour, minute = (int(v) for v in hhmm.split(":"))
+    h12 = hour % 12 or 12
+    scene = ET.parse(XML).getroot().find("Scene")
+    cond = [c for c in scene.findall("Condition")
+            if c.find("Expressions/Expression[@name='time_24h']") is not None][0]
+    if h24:
+        group = cond.find("Compare[@expression='time_24h']/Group")
+    elif h12 >= 10:
+        group = cond.find("Compare[@expression='time_12h_two_digit']/Group")
+    else:
+        group = cond.find("Default/Group")
+    draw = ImageDraw.Draw(face)
+
+    def put(text, font, box, align, fill):
+        x, y, w, h = (float(box[k]) for k in ("x", "y", "width", "height"))
+        bb = draw.textbbox((0, 0), text, font=font)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        if align == "END":
+            tx = x + w - tw - bb[0]
+        elif align == "START":
+            tx = x - bb[0]
+        else:
+            tx = x + (w - tw) / 2 - bb[0]
+        draw.text((tx, y + (h - th) / 2 - bb[1]), text, font=font, fill=fill)
+
+    tt = group.find("DigitalClock/TimeText")
+    text = f"{hour:02d}:{minute:02d}" if h24 else f"{h12}:{minute:02d}"
+    put(text, base.font_at(84, 300), tt.attrib, tt.get("align"), (0xF4, 0xF4, 0xF4, 255))
+    pt = group.find("PartText[@name='ampm']")
+    if pt is not None:
+        put("AM" if hour < 12 else "PM", base.font_at(22, 400), pt.attrib, "START", (0x9A, 0x9A, 0x9A, 255))
+    date_font = base.font_at(26, 400)
+    db = draw.textbbox((0, 0), "Sun 4", font=date_font)
+    dw, dh = db[2] - db[0], db[3] - db[1]
+    draw.text((40 + (370 - dw) / 2 - db[0], 252 + (36 - dh) / 2 - db[1]), "Sun 4",
+              font=date_font, fill=(0xA3, 0xA3, 0xA3, 255))
+
+
 def main():
     pct = int(sys.argv[1])
     out = Path(sys.argv[2])
     comps = "--complications" in sys.argv
+    h24 = "--24h" in sys.argv
+    hhmm = sys.argv[sys.argv.index("--time") + 1] if "--time" in sys.argv else "14:30"
     dim = SIZE * S
     canvas = Image.new("RGBA", (dim, dim), (0, 0, 0, 255))
     name = draw_aurora(canvas, pct)
@@ -140,7 +186,7 @@ def main():
     overlay = Image.new("RGBA", (dim, dim), (0, 0, 0, 0))
     base.draw_sun(overlay)
     face.alpha_composite(overlay.resize((SIZE, SIZE), Image.Resampling.LANCZOS))
-    base.draw_text(face)
+    draw_time_and_date(face, hhmm, h24)
     if comps:
         d = ImageDraw.Draw(face)
         f = base.font_at(20, 400)
