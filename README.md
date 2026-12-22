@@ -2,8 +2,8 @@
 
 A round Galaxy Watch 7 watch face. Solid black dial, static gray
 mountain silhouettes, a sun that crosses the upper arc from 6:00 to 18:00, a
-moon on the same arc from 18:00 to 6:00, a large 12-hour digital time, a short
-date, a battery aurora across the sky, and two user-changeable complications
+moon on the same arc from 18:00 to 6:00, a large digital time (12-hour with AM/PM by
+default, or 24-hour in the face settings), a short date, a battery aurora across the sky, and two user-changeable complications
 (12 o'clock defaults to heart rate, 6 o'clock defaults to steps).
 
 ## Format
@@ -52,7 +52,27 @@ ambient). The Gradle project is the same shape as Google's
   (3 o'clock) at the end. Position uses `sin` / `cos` / `rad` on
   `[SECONDS_IN_DAY]`, so it moves through the hour, not in hour jumps.
   `[SECONDS_IN_DAY]` is re-evaluated every second.
-- Time: `TimeText` `format="h:mm"` `hourFormat="12"`. No AM/PM and no seconds.
+- Time and format setting: a `ListConfiguration` named `timeFormat` (display
+  name "Time format", options "12-hour (AM/PM)" = id `0`, the default, and
+  "24-hour" = id `1`) is read with `[CONFIGURATION.timeFormat]`. A `Condition`
+  picks one of three `Group`s, each holding a `DigitalClock` / `TimeText` (no seconds):
+  - 12-hour (default): `format="h:mm"` `hourFormat="12"`, for example `2:30` or
+    `12:30`, plus an AM/PM label. The label is a `PartText` whose `Template`
+    shows `[AMPM_STRING_ENG]` (English `AM` / `PM`, so the width is the same in
+    every locale), 22 px, gray `#9A9A9A`, normal weight (the time is 84 px light
+    `#F4F4F4`). It sits to the right of the time, lower right, with the bottoms
+    lined up. The time is right-aligned (`align="END"`) and the label starts a
+    fixed 8 px after its right edge, so the gap does not change with digit widths.
+    The time plus label is centered on x = 225: one-digit hours (1 to 9) use a
+    time box ending at x = 286 and the label at x = 294; two-digit hours (10 to 12,
+    chosen with `[HOUR_1_12] >= 10`) use a box ending at x = 299 and the label at
+    x = 307. Both stay clear of the date (below, y = 252) and of the sun/moon
+    arc (the sun is at least about 10 px right of the label just before 18:00).
+  - 24-hour: `format="hh:mm"` `hourFormat="24"` (zero-padded, for example
+    `14:30` or `07:05`), centered in the original 40..410 box, with no AM/PM label.
+    (The version 2 schema only allows lowercase `h` in `format`, so `HH:mm` is
+    not valid; `hourFormat` is what selects 24-hour.)
+  To change it: long-press Vista, tap the pencil, and pick **Time format**.
 - Date: `[DAY_OF_WEEK_S]` and `[DAY]`, for example `Sun 4` in English.
 - Battery: an aurora across the sky (the old rim `Arc` is gone). Three wavy,
   translucent ribbons sit behind the comet, mountains, sun/moon and time. They
@@ -84,8 +104,11 @@ ambient). The Gradle project is the same shape as Google's
 
 `preview-1430-30pct.png` (and the identical picker preview at
 `watchface/src/main/res/drawable/preview.png`) is rendered by
-`tools/preview_aurora.py` at 14:30 with the battery at 30% (blue aurora,
-default cyan comet). `preview-aurora-12pct.png` and `preview-aurora-92pct.png`
+`tools/preview_aurora.py` at 14:30 (shown as `2:30 PM`) with the battery at 30%
+(blue aurora, default cyan comet). `preview-ampm-12h.png` and `preview-24h.png`
+show the same moment in each time format. `tools/preview_aurora.py` takes
+`--time HH:MM` and `--24h`, for example
+`python3 tools/preview_aurora.py 30 out.png --time 12:30` to check a two-digit hour. `preview-aurora-12pct.png` and `preview-aurora-92pct.png`
 show the red and green states. The "72" and "8420" on that PNG are only there to
 show the default complication slots. They are not in `watchface.xml`.
 
@@ -123,6 +146,8 @@ show the default complication slots. They are not in `watchface.xml`.
 6. Change the complications: long-press Vista, tap the pencil. Tap the
    12 o'clock slot or the 6 o'clock slot and pick a different complication.
    `watch_face_info.xml` sets `Editable` to true so that pencil is shown.
+   The same editor has **Time format** (12-hour with AM/PM, or 24-hour) and
+   **Comet tail** colour.
 
 The debug APK is signed with the Android debug key. That is enough for a
 watch you own. A Play upload needs your own release key (`isShrinkResources`
@@ -154,8 +179,16 @@ must stay false).
 `h{1,2}:m{1,2}`, and `hourFormat="12"` is an official value). The reference
 example for `h:mm` is "12:34", so it does not actually show that 2:30 renders
 as `2:30` rather than `02:30`. `hh:mm` is the zero-padded form, so `h:mm` is
-the unpadded one. If a device renders a leading zero, change the format to
-`h:mm` still and file it; there is no other no-seconds, no-AM/PM token.
+the unpadded one. 24-hour mode uses `hh:mm` with `hourFormat="24"`.
+
+The AM/PM label's vertical position is set by a fixed `PartText` box
+(y = 216, height 30), and the time's by its `TimeText` box, so their bottoms line
+up only as well as the watch's own font metrics allow. The preview script
+centers glyphs in the boxes with the Inter font, which is not the device font
+(`SYNC_TO_DEVICE`). If a device font shifts the label by a pixel or two, adjust
+`y` of the `ampm` `PartText`. `[AMPM_STRING_ENG]` is in the version 2 source
+list but the Android reference page does not describe it, so the label is
+documented here from the schema, not from a device run.
 
 The Arc reference does not say whether a sweep of exactly 0 or 360 degrees
 draws nothing or a full circle. The aurora never asks for either: every arc

@@ -12,12 +12,17 @@
   Mountains are drawn after the comet so opaque mountain pixels hide it.
   Battery is the aurora (first layer): wavy translucent ribbons that fill the sky
   left to right, length = [BATTERY_PERCENT] of the 450 px sky width.
-  Layer order: aurora, comet, mountains, sun/moon, time, date, complications.
+  Layer order: aurora, comet, mountains, sun/moon, time (+ AM/PM in 12-hour mode), date, complications.
+  Settings: comet tail colour, and time format (12-hour with AM/PM, or 24-hour).
 -->
 <WatchFace width="450" height="450" clipShape="CIRCLE">
   <Metadata key="CLOCK_TYPE" value="DIGITAL"/>
   <Metadata key="PREVIEW_TIME" value="14:30:00"/>
   <UserConfigurations>
+    <ListConfiguration id="timeFormat" defaultValue="0" displayName="time_format_label">
+      <ListOption id="0" displayName="time_format_12h"/>
+      <ListOption id="1" displayName="time_format_24h"/>
+    </ListConfiguration>
     <ColorConfiguration id="cometTail" defaultValue="0" displayName="comet_tail_label">
       <ColorOption id="0" displayName="comet_tail_cyan" colors="#00E5FF"/>
       <ColorOption id="1" displayName="comet_tail_white" colors="#F5F5F5"/>
@@ -2312,11 +2317,59 @@
         </Condition>
       </Default>
     </Condition>
-    <DigitalClock x="0" y="0" width="450" height="450">
-      <TimeText x="40" y="162" width="370" height="92" format="h:mm" hourFormat="12" align="CENTER">
-        <Font family="SYNC_TO_DEVICE" size="84" weight="LIGHT" color="#F4F4F4"/>
-      </TimeText>
-    </DigitalClock>
+    <!-- Time. Clock format is the user's "timeFormat" ListConfiguration (0 = 12-hour,
+         default; 1 = 24-hour). 24-hour: hh:mm (hourFormat 24, zero-padded) centered, no AM/PM. 12-hour: h:mm plus a small
+         AM/PM label to its right. The time is right-aligned (align END) and the label starts
+         a fixed 8 px after that edge, so the gap never changes with digit widths. The pair is
+         centered on x=225 by using two box layouts: one-digit hours (1-9) and two-digit hours
+         (10-12, picked by [HOUR_1_12] >= 10). -->
+    <Condition>
+      <Expressions>
+        <Expression name="time_24h"><![CDATA[[CONFIGURATION.timeFormat] == 1]]></Expression>
+        <Expression name="time_12h_two_digit"><![CDATA[[HOUR_1_12] >= 10]]></Expression>
+      </Expressions>
+      <Compare expression="time_24h">
+        <Group x="0" y="0" width="450" height="450" name="time_24h">
+          <DigitalClock x="0" y="0" width="450" height="450">
+            <TimeText x="40" y="162" width="370" height="92" format="hh:mm" hourFormat="24" align="CENTER">
+              <Font family="SYNC_TO_DEVICE" size="84" weight="LIGHT" color="#F4F4F4"/>
+            </TimeText>
+          </DigitalClock>
+        </Group>
+      </Compare>
+      <Compare expression="time_12h_two_digit">
+        <Group x="0" y="0" width="450" height="450" name="time_12h_two_digit">
+          <DigitalClock x="0" y="0" width="450" height="450">
+            <TimeText x="40" y="162" width="259" height="92" format="h:mm" hourFormat="12" align="END">
+              <Font family="SYNC_TO_DEVICE" size="84" weight="LIGHT" color="#F4F4F4"/>
+            </TimeText>
+          </DigitalClock>
+          <PartText x="307" y="216" width="50" height="30" name="ampm">
+            <Text align="START">
+              <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" color="#9A9A9A">
+                <Template><![CDATA[%s]]><Parameter expression="[AMPM_STRING_ENG]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+      </Compare>
+      <Default>
+        <Group x="0" y="0" width="450" height="450" name="time_12h_one_digit">
+          <DigitalClock x="0" y="0" width="450" height="450">
+            <TimeText x="40" y="162" width="246" height="92" format="h:mm" hourFormat="12" align="END">
+              <Font family="SYNC_TO_DEVICE" size="84" weight="LIGHT" color="#F4F4F4"/>
+            </TimeText>
+          </DigitalClock>
+          <PartText x="294" y="216" width="50" height="30" name="ampm">
+            <Text align="START">
+              <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" color="#9A9A9A">
+                <Template><![CDATA[%s]]><Parameter expression="[AMPM_STRING_ENG]"/></Template>
+              </Font>
+            </Text>
+          </PartText>
+        </Group>
+      </Default>
+    </Condition>
     <PartText x="40" y="252" width="370" height="36" name="date">
       <Text align="CENTER">
         <Font family="SYNC_TO_DEVICE" size="26" weight="NORMAL" color="#A3A3A3">
